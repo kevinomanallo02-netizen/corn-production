@@ -1,0 +1,231 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite,amsmath,graphicx,booktabs,array,url,textcomp}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{A Machine Learning Approach for Predicting Corn Crop Yield in Precision Agriculture}
+
+\author{\IEEEauthorblockN{[Member 1 Name]}
+\IEEEauthorblockA{BSCS [Section]\\ {[School Name]}\\ {[email]}}
+\and
+\IEEEauthorblockN{[Member 2 Name]}
+\IEEEauthorblockA{BSCS [Section]\\ {[School Name]}\\ {[email]}}
+\and
+\IEEEauthorblockN{[Member 3 Name]}
+\IEEEauthorblockA{BSCS [Section]\\ {[School Name]}\\ {[email]}}
+\and
+\IEEEauthorblockN{[Member 4 Name]}
+\IEEEauthorblockA{BSCS [Section]\\ {[School Name]}\\ {[email]}}}
+
+\maketitle
+
+\begin{abstract}
+Accurate corn (maize) yield estimates support planning and resource allocation in precision agriculture. This study builds and compares regression models that predict corn yield from cultivated area, annual rainfall, fertilizer use, pesticide use, cropping season, crop year, and location. We use the maize records (975 rows) of a public crop-production dataset covering Indian states from 1997 to 2020. After cleaning, a strict 80/20 split, feature engineering, one-hot encoding, and scaling, five models were trained with five-fold cross-validation: a mean baseline, Linear Regression, Ridge Regression, Random Forest, and Gradient Boosting. Random Forest performed best (test MSE 0.309, RMSE 0.556, $R^2=0.771$), and Grid Search tuning gave almost no further test improvement (MSE 0.308). Error analysis shows that the largest mistakes occur in unusual high-yield records, and feature importance shows that location, year, area, and input quantities matter most. K-Means clustering was used as an extension component. The paper also documents the deployment, monitoring, and ethical considerations of the model. Because the data are not from the Philippines, the results are not claimed to apply to CALABARZON (Region 4-A); the study is a methodological basis for future work with local data.
+\end{abstract}
+
+\begin{IEEEkeywords}
+corn yield prediction, precision agriculture, regression, random forest, machine learning, K-Means clustering
+\end{IEEEkeywords}
+
+\section{Introduction}
+Corn is an important crop for food, feed, and livelihoods. Yield varies with weather, inputs, season, and location, so farmers and planners benefit from data-driven estimates made before harvest. Precision agriculture uses data and analytics to guide such decisions, and machine learning is widely used to model nonlinear relationships between crop outcomes and their drivers \cite{liakos2018,klompenburg2020}.
+
+This project follows the ten-stage ML life cycle on a real tabular dataset. The task is a \textbf{regression task}: the target variable is \textit{Yield}, a continuous value (production per unit area). The objective is to predict corn yield from the available agricultural and environmental features, to compare at least two algorithms, and to identify the most reliable model. The success metric is Mean Squared Error (MSE), reported with RMSE, MAE, and $R^2$.
+
+\textit{Scope.} Only maize records are used. The dataset comes from Indian states, so conclusions are limited to the conditions represented in it. We discuss how the method could be applied to CALABARZON (Region 4-A) once suitable local records are obtained. The model does not guarantee future harvests and does not replace the judgment of farmers and agricultural experts.
+
+\section{Related Work}
+Systematic reviews show that crop-yield prediction with machine learning commonly uses features such as temperature, rainfall, soil properties, and management inputs, with tree ensembles, neural networks, and linear models among the most used algorithms \cite{klompenburg2020}. A broader survey of machine learning in agriculture reaches similar conclusions across crop management, yield prediction, and other tasks \cite{liakos2018}. Random Forests \cite{breiman2001} and gradient boosting \cite{friedman2001} are popular for tabular data because they handle nonlinear effects and feature interactions with limited tuning. This study applies these established methods to a public multi-year dataset of maize records \cite{dataset}, using a fully documented, leakage-safe pipeline.
+
+\section{Dataset and Methodology}
+\subsection{Dataset (Stage 2)}
+The data come from a public crop-production dataset \cite{dataset}. Source, license, and retrieval date are documented in Table~\ref{tab:source}. The original file has 19,689 rows and 55 crops; we keep only the 975 maize rows.
+
+\begin{table}[t]
+\caption{Dataset Documentation}\label{tab:source}
+\centering\small
+\begin{tabular}{@{}p{0.9in}p{2.2in}@{}}
+\toprule
+Source & [Hugging Face / Kaggle URL] \\
+Original publisher & [trace to original source] \\
+License & [state license; must allow educational use] \\
+Date retrieved & [YYYY-MM-DD] \\
+Coverage & Indian states, 1997--2020 (maize subset) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Data Dictionary}\label{tab:dict}
+\centering\small
+\begin{tabular}{@{}p{0.95in}p{2.1in}@{}}
+\toprule
+Column & Meaning \\
+\midrule
+Crop & Crop name (filtered to maize) \\
+Crop\_Year & Year of the record \\
+Season & Cropping season (6 categories) \\
+State & Location (28 states in the subset) \\
+Area & Cultivated area \\
+Production & Total production (excluded: Yield is derived from it) \\
+Annual\_Rainfall & Annual rainfall (mm) \\
+Fertilizer & Total fertilizer used \\
+Pesticide & Total pesticide used \\
+Yield & \textbf{Target}: production per unit area \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{ML Life Cycle Mapping}
+Table~\ref{tab:lifecycle} maps each stage to where it is addressed. The full pipeline is implemented in the Jupyter Notebook using Pandas, NumPy, Matplotlib, Seaborn, and Scikit-learn \cite{sklearn,pandas,matplotlib,seaborn}.
+
+\begin{table}[t]
+\caption{ML Life Cycle Stages and Where They Are Covered}\label{tab:lifecycle}
+\centering\small
+\begin{tabular}{@{}p{1.75in}p{1.3in}@{}}
+\toprule
+Stage & Section \\
+\midrule
+1. Problem definition & I \\
+2. Data collection & III-A \\
+3. Cleaning and preprocessing & IV-A \\
+4. Exploratory data analysis & IV-B \\
+5. Feature engineering & IV-C \\
+6. Model selection & V-A \\
+7. Model training & V-B \\
+8. Evaluation and tuning & V-C, VI \\
+9. Model deployment & VII-A \\
+10. Monitoring and maintenance & VII-B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Data Preprocessing and EDA}
+\subsection{Cleaning (Stage 3)}
+The maize subset is fairly clean: it has no missing values and no duplicates. The issues found and handled were: (1) padded text values (every \textit{Season} cell and some \textit{Crop} names carry extra spaces), fixed by trimming; (2) one record with zero yield and production, removed; (3) \textit{Yield} is only approximately equal to \textit{Production}/\textit{Area} (median ratio 1.02, but differing by more than 1\% in 792 of 974 records), so \textit{Production} is excluded as a leakage risk; and (4) extreme yield outliers. After these steps 974 records remained.
+
+To avoid leakage, the strict 80/20 split was done \textit{before} outlier handling. The outlier limit ($Q_3 + 3\cdot\text{IQR}$ of yield, equal to 6.59) was computed on the training set only and applied to both sets. It removed 20 training and 6 test records, including a physically implausible yield near 990 that is likely a data error. The final sets have 759 training and 189 test records. EDA uses the training set only. In the training set, yield has a mean of 2.16, a median of 1.90, and a standard deviation of 1.05.
+
+\subsection{Exploratory Data Analysis (Stage 4)}
+\textbf{Yield distribution.} Yield is right-skewed (Fig.~\ref{fig:dist}): half of the records lie between about 1.46 and 2.65, with a long tail of high-yield records up to about 6.5.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.85\columnwidth]{figs/dist.png}
+\caption{Distribution of maize yield after cleaning.}\label{fig:dist}
+\end{figure}
+
+\textbf{Correlations.} The correlation view (Fig.~\ref{fig:corr}) shows that yield is positively related to crop year (0.28) and to the engineered fertilizer intensity (0.25), and negatively related to rainfall ($-0.21$). Area, fertilizer total, and pesticide total show weak correlations (0.11 to 0.14) and are almost collinear with each other (0.96 to 0.98). Production correlates with yield (0.37) because yield is derived from it, so it is excluded from modeling.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.9\columnwidth]{figs/corr.png}
+\caption{Correlation matrix of numeric variables.}\label{fig:corr}
+\end{figure}
+
+\textbf{Season and location.} Mean yield differs by season: Rabi is highest (2.77, $n=167$), followed by Summer (2.20), Whole Year (2.15), Kharif (1.93, $n=390$), Autumn (1.89), and Winter (1.69). Locations differ strongly: Andhra Pradesh (4.29) and Telangana (4.26) have the highest mean yields, while Tripura (1.26) and Assam (1.33) have the lowest. Mean yield also rises over time, from 1.79 (1997--2003) to 2.57 (2018--2020).
+
+\textbf{Rainfall.} Rainfall has a weak negative relationship with yield, which suggests that rainfall alone is a poor linear predictor and that location effects may dominate. (The notebook also includes a rainfall scatter plot, a seasonal box plot, a yearly trend line, and a location bar chart.)
+
+\subsection{Feature Engineering (Stage 5)}
+Two features were created: fertilizer per unit area and pesticide per unit area, because total inputs depend strongly on farm size. \textit{Production} was dropped to prevent target leakage, since yield is derived from it. Categorical features (\textit{Season}, \textit{State}) were one-hot encoded, and numeric features were standardized. Missing values, if any, are imputed with the median (numeric) or most frequent value (categorical). All encoders, scalers, and imputers are inside a Scikit-learn Pipeline, so they are fitted on training data only.
+
+\section{Modeling and Tuning}
+\subsection{Model Selection (Stage 6)}
+Five models were compared: a mean-prediction baseline (\texttt{DummyRegressor}), Linear Regression and Ridge Regression as interpretable baselines, and Random Forest and Gradient Boosting, which capture nonlinear effects and interactions between location, season, and inputs.
+
+\subsection{Training Setup (Stage 7)}
+The data were split strictly 80\% training and 20\% testing with a fixed random seed (42), before any statistic was computed (final sets: 759 training and 189 test rows after outlier handling). Five-fold cross-validation was applied on the training set only.
+
+\subsection{Cross-Validation and Tuning (Stage 8)}
+Grid Search with five-fold CV (scoring: negative MSE) was applied to Random Forest, using 18 combinations of number of trees $\{100, 300\}$, maximum depth $\{\text{None}, 10, 20\}$, and minimum samples per leaf $\{1, 3, 5\}$. The best setting was 300 trees, no depth limit, and one sample per leaf (CV MSE 0.246).
+
+\section{Results and Error Analysis}
+\subsection{Model Comparison}
+Table~\ref{tab:results} shows cross-validated and test results. All models beat the mean baseline (test MSE 1.380). Random Forest achieved the lowest error and highest $R^2$, followed by Gradient Boosting and then the linear models, which suggests that yield depends on nonlinear and location-specific effects.
+
+\begin{table}[t]
+\caption{Model Performance (80/20 Split)}\label{tab:results}
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & CV MSE & MSE & RMSE & MAE & $R^2$ \\
+\midrule
+Baseline (mean) & 1.119 & 1.380 & 1.175 & 0.843 & $-0.023$ \\
+Linear Reg. & 0.388 & 0.566 & 0.752 & 0.497 & 0.580 \\
+Ridge & 0.389 & 0.562 & 0.749 & 0.495 & 0.583 \\
+Gradient Boost. & 0.284 & 0.390 & 0.625 & 0.394 & 0.710 \\
+Random Forest & 0.249 & 0.309 & 0.556 & 0.310 & 0.771 \\
+\textbf{RF (tuned)} & \textbf{0.246} & \textbf{0.308} & \textbf{0.555} & \textbf{0.311} & \textbf{0.772} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Baseline versus tuned.} Tuning changed test MSE only from 0.309 to 0.308 and $R^2$ from 0.771 to 0.772, and test MAE did not improve (0.310 to 0.311). The cross-validation MSE improved slightly (0.249 to 0.246). The default Random Forest was therefore already near its best performance on this data.
+
+\subsection{Error Analysis}
+Figure~\ref{fig:avp} compares actual and predicted yields. Predictions follow the diagonal for typical yields, but high-yield records are under-predicted. The median absolute error is 0.18, and 9 of the 189 test records have an absolute error above 1.0. The two largest residuals are Sikkim Kharif records (2005 and 2010) with actual yields near 5.2 and predictions near 1.5; Sikkim is usually a low-yield state in the training data, so these look like unusual records the model cannot anticipate. Other large errors are high-yield Telangana, Madhya Pradesh, and Bihar records. Limitations include few examples of extreme yields, no soil, variety, irrigation, or weather-timing information, and regional effects that the model can only learn through the \textit{State} variable.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.85\columnwidth]{figs/avp.png}
+\caption{Actual vs.\ predicted yield for the tuned Random Forest on the test set (dashed line: perfect prediction).}\label{fig:avp}
+\end{figure}
+
+\subsection{Feature Importance}
+Figure~\ref{fig:fi} shows the most important features of the tuned model. Location indicators (Andhra Pradesh, Karnataka) rank among the top features, together with crop year, area, fertilizer, pesticide, the Rabi season, and rainfall. This agrees with the EDA, in which location and time explained much of the variation in yield.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.9\columnwidth]{figs/fi.png}
+\caption{Top feature importances of the tuned Random Forest.}\label{fig:fi}
+\end{figure}
+
+\section{Deployment and Maintenance Plan}
+\subsection{Deployment (Stage 9)}
+The fitted pipeline (preprocessing plus model) is saved with \texttt{joblib} and wrapped in a prediction function. A realistic deployment is a lightweight web form or API for agricultural offices, in which a user enters area, rainfall, inputs, season, year, and location, and receives a yield estimate. Inputs are validated against the training ranges, and unseen locations are handled safely by the encoder.
+
+\subsection{Monitoring and Maintenance (Stage 10)}
+\textit{Data drift:} incoming feature distributions are compared with the training data using the Kolmogorov--Smirnov test (implemented in the notebook; no feature showed significant drift between the train and test sets). \textit{Accuracy:} when real harvest yields become available, MSE and RMSE are recomputed, and an alert is raised when error exceeds an agreed threshold. \textit{Retraining:} the model is retrained every cropping season with new records, and versions of the model and data are kept for reproducibility.
+
+\section{Discussion}
+\subsection{Extension Component: Clustering}
+K-Means was applied to standardized numeric features and yield. The silhouette score was highest at $k=2$ (0.438) and fell for larger $k$ (Fig.~\ref{fig:sil}). Cluster~0 (97 records) contains large-area, high-input records (mean area about 803{,}000; fertilizer about $1.12\times10^8$) with lower rainfall (about 1001 mm). Cluster~1 (851 records) contains smaller-area records with higher rainfall (about 1471 mm). Mean yields are similar (2.29 and 2.18), so the clusters mainly separate farm scale and rainfall rather than productivity, which suggests that scale alone does not determine yield.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.8\columnwidth]{figs/sil.png}
+\caption{Silhouette score for different numbers of clusters.}\label{fig:sil}
+\end{figure}
+
+\subsection{Limitations}
+The data are aggregated by state and year and come from India, so they do not represent Philippine conditions. Soil, seed variety, irrigation, and pest outbreaks are absent. With 948 cleaned records, the dataset is below the suggested 1{,}500-row minimum, which limits how well the model learns rare, high-yield cases. Results should be treated as estimates for the conditions in the data.
+
+\subsection{Ethics, Bias, Privacy, and Licensing}
+\textit{Bias and representativeness:} the model reflects the regions and years in the data. Applying it to CALABARZON without local data could give misleading advice, so local records and revalidation are required first. \textit{Privacy:} the data are aggregated by state and year, but farm-level data would require consent and anonymization to protect farmers. \textit{Licensing:} the dataset license must permit educational use, and the original source is cited. \textit{Responsible use:} predictions support, but do not replace, the judgment of farmers and agricultural experts.
+
+\section{Conclusion}
+This study built a leakage-safe regression pipeline (split first, outlier limit from training data only) that follows the ML life cycle and compared five models for predicting maize yield. Random Forest was the most reliable (test MSE 0.309, RMSE 0.556, $R^2=0.771$), outperforming the linear models and the mean baseline; tuning added almost nothing. Location, year, and input quantities were the most informative features, and the largest errors occurred for high-yield records. Future work should (1) collect CALABARZON corn records (for example, from the Philippine Statistics Authority) and rainfall data (for example, from PAGASA), (2) add soil, variety, and irrigation features, (3) test additional models and wider grids, and (4) validate the model on newer years before deployment.
+
+\section*{Member Contributions}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{0.75in}p{0.8in}p{1.5in}@{}}
+\toprule
+Member & Role & Contributions \\
+\midrule
+{[Name]} & Data Engineer & [loading, cleaning, encoding] \\
+{[Name]} & Analyst & [EDA charts, interpretations] \\
+{[Name]} & ML Engineer & [split, models, tuning] \\
+{[Name]} & Documentation Lead & [GitHub, paper, defense prep] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{00}
+\bibitem{dataset} [Author/Publisher], ``[Crop production/yield dataset title],'' [Kaggle/Hugging Face], [URL], accessed [Month DD, YYYY].
+\bibitem{klompenburg2020} T. van Klompenburg, A. Kassahun, and C. Catal, ``Crop yield prediction using machine learning: A systematic literature review,'' \textit{Comput. Electron. Agric.}, vol. 177, Art. no. 105709, 2020.
+\bibitem{liakos2018} K. G. Liakos, P. Busato, D. Moshou, S. Pearson, and D. Bochtis, ``Machine learning in agriculture: A review,'' \textit{Sensors}, vol. 18, no. 8, Art. no. 2674, 2018.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{friedman2001} J. H. Friedman, ``Greedy function approximation: A gradient boosting machine,'' \textit{Ann. Statist.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{sklearn} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{pandas} W. McKinney, ``Data structures for statistical computing in Python,'' in \textit{Proc. 9th Python in Science Conf.}, 2010, pp. 56--61.
+\bibitem{matplotlib} J. D. Hunter, ``Matplotlib: A 2D graphics environment,'' \textit{Comput. Sci. Eng.}, vol. 9, no. 3, pp. 90--95, 2007.
+\bibitem{seaborn} M. L. Waskom, ``seaborn: statistical data visualization,'' \textit{J. Open Source Softw.}, vol. 6, no. 60, p. 3021, 2021.
+\end{thebibliography}
+\end{document}
